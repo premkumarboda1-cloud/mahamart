@@ -1,0 +1,34 @@
+# Node / JS
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+
+# Expo / React Native
+.expo/
+.expo-shared/
+*.apk
+*.aab
+*.ipa
+android/
+ios/
+
+# Build outputs
+dist/
+build/
+.turbo/
+.cache/
+
+# Editor
+.vscode/
+.idea/
+
+# Env
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db
+
