@@ -1,23 +1,45 @@
 import { Product } from '../store/AppState';
 import { PRODUCTS as FALLBACK } from '../data/products';
+import { apiClient } from './client';
+import { supabase } from './supabaseClient';
 
-// Replace API_URL with your backend endpoint when available
-const API_URL = 'https://raw.githubusercontent.com/public-apis-r2/sample-data/main/mahamart-products.json';
+type ProductResponse = {
+  id: string;
+  name: string;
+  price: number;
+  category?: string;
+  imageUrl?: string;
+};
+
+const PRODUCTS_ENDPOINT = '/products';
+const FALLBACK_IMAGE = (name: string) =>
+  `https://source.unsplash.com/600x400/?${encodeURIComponent(name)}`;
+
+const mapProduct = (p: ProductResponse): Product => ({
+  id: p.id,
+  name: p.name,
+  price: Number(p.price ?? 0),
+  category: p.category,
+  imageUrl: p.imageUrl ?? FALLBACK_IMAGE(p.name)
+});
 
 export async function fetchProducts(): Promise<Product[]> {
   try {
-    const res = await fetch(API_URL);
-    if (!res.ok) throw new Error('Bad response');
-    const data = await res.json();
-    // Expecting array of { id, name, price, category, imageUrl }
-    return data as Product[];
-  } catch {
-    // Map fallback to ensure imageUrl exists
-    return FALLBACK.map(p => ({
+    const { data: supabaseData, error } = await supabase
+      .from<ProductResponse>('products')
+      .select('*');
+    if (!error && Array.isArray(supabaseData) && supabaseData.length) {
+      return supabaseData.map(mapProduct);
+    }
+
+    const { data } = await apiClient.get<ProductResponse[]>(PRODUCTS_ENDPOINT);
+    if (!Array.isArray(data)) throw new Error('Unexpected response');
+    return data.map(mapProduct);
+  } catch (error) {
+    console.warn('fetchProducts fallback', error);
+    return FALLBACK.map((p) => ({
       ...p,
-      imageUrl: p.imageUrl || `https://source.unsplash.com/600x400/?${encodeURIComponent(p.name)}`
+      imageUrl: p.imageUrl ?? FALLBACK_IMAGE(p.name)
     }));
   }
 }
-
-

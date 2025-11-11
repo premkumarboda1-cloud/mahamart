@@ -1,16 +1,26 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, FlatList, Pressable, Alert } from 'react-native';
 import * as Location from 'expo-location';
+import { useRoute } from '@react-navigation/native';
 import { colors, spacing, radii } from '../../../src/theme';
 import { useAppState, Address } from '../../store/AppState';
 
+const PAYMENT_LABELS: Record<string, string> = {
+  upi: 'UPI',
+  card: 'Credit / Debit Card',
+  cod: 'Cash on Delivery'
+};
+
 export default function AddressScreen() {
+  const route = useRoute<any>();
+  const paymentMethod = route.params?.paymentMethod as 'upi' | 'card' | 'cod' | undefined;
   const { addresses, upsertAddress, setDefaultAddress, placeOrder, cart } = useAppState();
   const [label, setLabel] = useState('Home');
   const [addressLine, setAddressLine] = useState('');
   const [city, setCity] = useState('');
   const [postalCode, setPostal] = useState('');
   const [coords, setCoords] = useState<{ latitude?: number; longitude?: number }>({});
+  const paymentLabel = useMemo(() => (paymentMethod ? PAYMENT_LABELS[paymentMethod] ?? 'Selected Method' : undefined), [paymentMethod]);
 
   const useCurrentLocation = async () => {
     const { status } = await Location.requestForegroundPermissionsAsync();
@@ -41,8 +51,12 @@ export default function AddressScreen() {
       Alert.alert('Cart empty', 'Add some products before ordering.');
       return;
     }
+    if (!paymentMethod) {
+      Alert.alert('Choose payment', 'Please select a payment method before placing an order.');
+      return;
+    }
     const order = await placeOrder(activeId);
-    Alert.alert('Order placed', `Order #${order.id} has been placed!`);
+    Alert.alert('Order placed', `Order #${order.id} has been placed!\nPayment: ${PAYMENT_LABELS[paymentMethod]}`);
   };
 
   return (
@@ -75,6 +89,12 @@ export default function AddressScreen() {
       />
 
       <View style={styles.form}>
+        {paymentLabel && (
+          <View style={styles.paymentBox}>
+            <Text style={styles.paymentTitle}>Payment Method</Text>
+            <Text style={styles.paymentValue}>{paymentLabel}</Text>
+          </View>
+        )}
         <Text style={styles.title}>Add New Address</Text>
         <TextInput placeholder="Label (Home/Work)" value={label} onChangeText={setLabel} style={styles.input} />
         <TextInput placeholder="Address line" value={addressLine} onChangeText={setAddressLine} style={styles.input} />
@@ -105,7 +125,10 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.leafGreen, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radii.lg, alignItems: 'center' },
   primaryText: { color: '#fff', fontWeight: '700' },
   secondary: { backgroundColor: colors.chipBg, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radii.lg, alignItems: 'center' },
-  secondaryText: { color: colors.earthBrown, fontWeight: '700' }
+  secondaryText: { color: colors.earthBrown, fontWeight: '700' },
+  paymentBox: { marginBottom: spacing.lg, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.chipBg },
+  paymentTitle: { color: colors.textMuted, fontWeight: '700', marginBottom: 4 },
+  paymentValue: { color: colors.deepForest, fontWeight: '800' }
 });
 
 

@@ -1,17 +1,29 @@
 import React from 'react';
-import { Pressable, Text, StyleSheet } from 'react-native';
-import { colors, spacing, radii } from '../../src/theme';
+import { Pressable, Text, StyleSheet, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { colors, spacing } from '../../src/theme';
 
 type Props = {
   label: string;
   selected?: boolean;
   onPress?: () => void;
+  iconName?: string;
 };
 
-export const CategoryChip: React.FC<Props> = ({ label, selected, onPress }) => {
+export const CategoryChip: React.FC<Props> = ({ label, selected, onPress, iconName }) => {
   return (
-    <Pressable onPress={onPress} style={[styles.base, selected && styles.selected]}> 
-      <Text style={[styles.text, selected && styles.textSelected]}>{label}</Text>
+    <Pressable onPress={onPress} style={[styles.base, selected && styles.selected]}>
+      <View style={styles.content}>
+        {iconName ? (
+          <MaterialCommunityIcons
+            name={iconName as any}
+            size={16}
+            color={selected ? '#fff' : colors.earthBrown}
+            style={{ marginRight: spacing.xs }}
+          />
+        ) : null}
+        <Text style={[styles.text, selected && styles.textSelected]}>{label}</Text>
+      </View>
     </Pressable>
   );
 };
@@ -30,6 +42,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.leafGreen,
     borderColor: colors.leafGreen
   },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center'
+  },
   text: {
     color: colors.earthBrown,
     fontWeight: '600'
@@ -40,8 +56,3 @@ const styles = StyleSheet.create({
 });
 
 export default CategoryChip;
-
-
-
-
-

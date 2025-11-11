@@ -1,6 +1,9 @@
 import { Product } from '../store/AppState';
+import { PRODUCT_CATEGORY_IMAGES } from './productImages';
 
-export const PRODUCTS: Product[] = [
+type BaseProduct = Omit<Product, 'image' | 'imageUrl'>;
+
+const BASE_PRODUCTS: BaseProduct[] = [
   // Cooking Oils
   { id: 'oil_sunflower_1l', name: 'Sunflower Oil (1L)', price: 175, category: 'Oils' },
   { id: 'oil_rice_bran_1l', name: 'Rice Bran Oil (1L)', price: 185, category: 'Oils' },
@@ -80,3 +83,8 @@ export const PRODUCTS: Product[] = [
   { id: 'staple_black_salt_1kg', name: 'Black Salt (1kg)', price: 65, category: 'Staples' },
   { id: 'staple_rock_salt_1kg', name: 'Rock Salt (1kg)', price: 75, category: 'Staples' }
 ];
+
+export const PRODUCTS: Product[] = BASE_PRODUCTS.map((product) => ({
+  ...product,
+  imageUrl: PRODUCT_CATEGORY_IMAGES[product.category ?? 'default'] ?? PRODUCT_CATEGORY_IMAGES.default
+}));

@@ -1,16 +1,34 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, Pressable } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Pressable, Alert } from 'react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { colors, spacing, radii } from '../../../src/theme';
 import { useAppState } from '../../store/AppState';
 
+type RouteParams = {
+  flow?: 'login' | 'signup';
+  name?: string;
+};
+
 export default function OtpScreen() {
+  const navigation = useNavigation<any>();
+  const { params } = useRoute<any>();
+  const { flow = 'login', name } = (params ?? {}) as RouteParams;
   const { verifyOtp } = useAppState();
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
 
   const onVerify = async () => {
     const ok = await verifyOtp(otp.trim());
-    if (!ok) setError('Invalid OTP. Hint: 1234 (dev)');
+    if (!ok) {
+      setError('Invalid OTP. Hint: 1234 (dev)');
+      return;
+    }
+    Alert.alert('Success', `Welcome ${name ?? ''}!`, [
+      {
+        text: 'Continue',
+        onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] })
+      }
+    ]);
   };
 
   return (

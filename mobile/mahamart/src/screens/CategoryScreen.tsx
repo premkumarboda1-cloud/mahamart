@@ -12,6 +12,8 @@ export default function CategoryScreen({ route, navigation }: Props) {
   const { category } = route.params as { category: string };
   const [products, setProducts] = useState<any[]>([]);
   const { isAuthenticated, enqueueAddToCart, addToCart, cart, updateQty } = useAppState();
+  const tabNavigation = navigation.getParent?.();
+  const rootNavigation = tabNavigation?.getParent?.();
   const COLUMNS = 2;
   const gap = spacing.sm;
   const horizontalPadding = spacing.sm * 2;
@@ -50,7 +52,7 @@ export default function CategoryScreen({ route, navigation }: Props) {
             const handleAdd = () => {
               if (!isAuthenticated) {
                 enqueueAddToCart(item);
-                navigation.navigate('Login');
+                rootNavigation?.navigate('Login');
               } else {
                 addToCart(item);
               }
@@ -68,7 +70,13 @@ export default function CategoryScreen({ route, navigation }: Props) {
                 onAdd={handleAdd}
                 onIncrease={() => updateQty(item.id, quantity + 1)}
                 onDecrease={() => updateQty(item.id, quantity - 1)}
-                onPress={() => { isAuthenticated ? navigation.navigate('ProductDetails', { product: item }) : navigation.navigate('Login'); }}
+                onPress={() => {
+                  if (!isAuthenticated) {
+                    rootNavigation?.navigate('Login');
+                  } else {
+                    navigation.navigate('ProductDetails', { product: item });
+                  }
+                }}
                 cardWidth={cardWidth}
                 imageHeight={imageHeight}
                 containerStyle={containerStyle}
