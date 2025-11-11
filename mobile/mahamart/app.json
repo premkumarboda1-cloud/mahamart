@@ -26,6 +26,11 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "vite"
+    },
+    "extra": {
+      "EXPO_PUBLIC_API_URL": "https://example.com/api",
+      "EXPO_PUBLIC_SUPABASE_URL": "https://qnvgetnowgixzaxtolpc.supabase.co",
+      "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFudmdldG5vd2dpeHpheHRvbHBjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI3MTI4MDEsImV4cCI6MjA3ODI4ODgwMX0.wPY6_d7a9C-qHBZRmEzgq0QHw5XnJ-IIfaU0h71rT1o"
     }
   }
 }

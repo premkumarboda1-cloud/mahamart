@@ -23,6 +23,7 @@ const CARD_OPTIONS = [
 export default function PaymentMethodScreen({ navigation }: Props) {
   const [selectedUpi, setSelectedUpi] = useState<string | null>(null);
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
+  const [selectedMethod, setSelectedMethod] = useState<'upi' | 'card' | 'cod' | null>(null);
   const { cart } = useAppState();
 
   const total = useMemo(() => cart.reduce((sum, ci) => sum + ci.product.price * ci.quantity, 0), [cart]);
@@ -46,8 +47,12 @@ export default function PaymentMethodScreen({ navigation }: Props) {
   };
 
   const proceed = () => {
+    if (!selectedMethod) {
+      Alert.alert('Choose payment method', 'Select a payment option to continue.');
+      return;
+    }
     // After choosing a payment method, continue to address to finalize delivery
-    navigation.navigate('Address');
+    navigation.navigate('Address', { paymentMethod: selectedMethod });
   };
 
   return (
@@ -64,7 +69,17 @@ export default function PaymentMethodScreen({ navigation }: Props) {
         contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.md }}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         renderItem={({ item }) => (
-          <Pressable onPress={() => { setSelectedUpi(item.id); openUpiPayment(item.id); }} style={[styles.rowOption, selectedUpi === item.id && styles.selected]}> 
+          <Pressable
+            onPress={() => {
+              setSelectedMethod('upi');
+              setSelectedUpi(item.id);
+              openUpiPayment(item.id);
+            }}
+            style={[
+              styles.rowOption,
+              selectedMethod === 'upi' && selectedUpi === item.id && styles.selected
+            ]}
+          > 
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Image source={{ uri: item.logo }} style={styles.logo} resizeMode="contain" />
               <Text style={styles.rowText}>{item.name}</Text>
@@ -83,7 +98,16 @@ export default function PaymentMethodScreen({ navigation }: Props) {
         contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         renderItem={({ item }) => (
-          <Pressable onPress={() => setSelectedCard(item.id)} style={[styles.rowOption, selectedCard === item.id && styles.selected]}> 
+          <Pressable
+            onPress={() => {
+              setSelectedMethod('card');
+              setSelectedCard(item.id);
+            }}
+            style={[
+              styles.rowOption,
+              selectedMethod === 'card' && selectedCard === item.id && styles.selected
+            ]}
+          > 
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Image source={{ uri: item.logo }} style={styles.logo} resizeMode="contain" />
               <Text style={styles.rowText}>{item.name}</Text>
@@ -92,7 +116,34 @@ export default function PaymentMethodScreen({ navigation }: Props) {
         )}
       />
 
-      <Pressable onPress={proceed} style={styles.cta}>
+      <Text style={[styles.heading, { marginTop: spacing.xl }]}>Cash on Delivery</Text>
+      <View style={{ paddingHorizontal: spacing.xl }}>
+        <Pressable
+          onPress={() => {
+            setSelectedMethod('cod');
+            setSelectedUpi(null);
+            setSelectedCard(null);
+          }}
+          style={[
+            styles.rowOption,
+            selectedMethod === 'cod' && styles.selected
+          ]}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Image
+              source={{ uri: 'https://images.unsplash.com/photo-1567427017947-545c5f8d16ad?auto=format&fit=crop&w=640&q=80' }}
+              style={[styles.logo, { width: 54 }]}
+              resizeMode="cover"
+            />
+            <View style={{ marginLeft: spacing.md }}>
+              <Text style={styles.rowText}>Pay with cash when delivered</Text>
+              <Text style={styles.helperText}>Exact change appreciated. Max order value ₹5,000.</Text>
+            </View>
+          </View>
+        </Pressable>
+      </View>
+
+      <Pressable onPress={proceed} style={[styles.cta, !selectedMethod && styles.ctaDisabled]}>
         <Text style={styles.ctaText}>Continue</Text>
       </Pressable>
     </View>
@@ -112,7 +163,9 @@ const styles = StyleSheet.create({
   optText: { color: colors.earthBrown, fontWeight: '700' },
   rowText: { color: colors.earthBrown, fontWeight: '700', marginLeft: spacing.md },
   upiId: { color: colors.textMuted, fontWeight: '600' },
+  helperText: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
   cta: { backgroundColor: colors.leafGreen, paddingVertical: spacing.md, borderRadius: radii.lg, alignItems: 'center', margin: spacing.xl },
+  ctaDisabled: { opacity: 0.6 },
   ctaText: { color: '#fff', fontWeight: '700' }
 });
 

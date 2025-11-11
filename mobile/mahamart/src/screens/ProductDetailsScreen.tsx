@@ -9,13 +9,15 @@ type Props = NativeStackScreenProps<any>;
 export default function ProductDetailsScreen({ route, navigation }: Props) {
   const { product } = route.params as { product: Product };
   const { isAuthenticated, cart, addToCart, updateQty, enqueueAddToCart } = useAppState();
+  const tabNavigation = navigation.getParent?.();
+  const rootNavigation = tabNavigation?.getParent?.();
 
   const qty = useMemo(() => cart.find(ci => ci.product.id === product.id)?.quantity ?? 0, [cart, product.id]);
 
   const handleAdd = () => {
     if (!isAuthenticated) {
       enqueueAddToCart(product);
-      navigation.navigate('Login');
+      rootNavigation?.navigate('Login');
       return;
     }
     addToCart(product);

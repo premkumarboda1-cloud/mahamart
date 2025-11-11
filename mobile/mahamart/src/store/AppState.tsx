@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../api/supabaseClient';
 
 export type User = {
+  id: string;
   phone: string;
   firstName: string;
   lastName: string;
@@ -47,8 +49,6 @@ const STORAGE_KEYS = {
   orders: 'MM_ORDERS'
 } as const;
 
-const DEV_OTP = '1234';
-
 type AppStateValue = {
   user?: User | null;
   isAuthenticated: boolean;
@@ -85,13 +85,12 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     (async () => {
-      const [u, c, a, o] = await Promise.all([
-        AsyncStorage.getItem(STORAGE_KEYS.user),
+      const [, c, a, o] = await Promise.all([
+        AsyncStorage.removeItem(STORAGE_KEYS.user),
         AsyncStorage.getItem(STORAGE_KEYS.cart),
         AsyncStorage.getItem(STORAGE_KEYS.addresses),
         AsyncStorage.getItem(STORAGE_KEYS.orders)
       ]);
-      if (u) setUser(JSON.parse(u));
       if (c) setCart(JSON.parse(c));
       if (a) setAddresses(JSON.parse(a));
       if (o) setOrders(JSON.parse(o));
@@ -99,8 +98,52 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user ?? null));
-  }, [user]);
+    const syncSession = async () => {
+      const { data } = await supabase.auth.getSession();
+      const sessionUser = data.session?.user;
+      if (!sessionUser) {
+        setUser(null);
+        return;
+      }
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('first_name,last_name,phone')
+        .eq('id', sessionUser.id)
+        .maybeSingle();
+
+      setUser({
+        id: sessionUser.id,
+        phone: profile?.phone ?? sessionUser.phone ?? '',
+        firstName: profile?.first_name ?? '',
+        lastName: profile?.last_name ?? ''
+      });
+    };
+
+    syncSession();
+    const {
+      data: subscription
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user) {
+        setUser(null);
+        return;
+      }
+      (async () => {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('first_name,last_name,phone')
+          .eq('id', session.user.id)
+          .maybeSingle();
+        setUser({
+          id: session.user.id,
+          phone: profile?.phone ?? session.user.phone ?? '',
+          firstName: profile?.first_name ?? '',
+          lastName: profile?.last_name ?? ''
+        });
+      })();
+    });
+
+    return () => subscription?.subscription?.unsubscribe();
+  }, []);
   useEffect(() => {
     AsyncStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
   }, [cart]);
@@ -111,31 +154,92 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     AsyncStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
   }, [orders]);
 
+  const normalizePhone = (phone: string) => {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length === 10) {
+      return `+91${digits}`;
+    }
+    if (digits.length === 11 && digits.startsWith('0')) {
+      return `+91${digits.slice(1)}`;
+    }
+    if (digits.length === 12 && digits.startsWith('91')) {
+      return `+${digits}`;
+    }
+    if (digits.startsWith('+')) {
+      return digits;
+    }
+    throw new Error('Enter a valid mobile number including country code.');
+  };
+
   const startLogin: AppStateValue['startLogin'] = async (phone, firstName, lastName) => {
-    setPendingLogin({ phone, firstName, lastName });
+    const formatted = normalizePhone(phone);
+    const { error } = await supabase.auth.signInWithOtp({ phone: formatted });
+    if (error) throw error;
+    setPendingLogin({ phone: formatted, firstName, lastName });
   };
 
   const verifyOtp: AppStateValue['verifyOtp'] = async (otp) => {
-    const ok = otp === DEV_OTP && !!pendingLogin;
-    if (ok && pendingLogin) {
-      setUser({ phone: pendingLogin.phone, firstName: pendingLogin.firstName, lastName: pendingLogin.lastName });
-      setPendingLogin(null);
-      if (pendingAddToCart) {
-        // after login, complete the pending add-to-cart action
-        setCart((prev) => {
-          const found = prev.find((ci) => ci.product.id === pendingAddToCart!.id);
-          if (found) {
-            return prev.map((ci) => (ci.product.id === pendingAddToCart!.id ? { ...ci, quantity: ci.quantity + 1 } : ci));
-          }
-          return [...prev, { product: pendingAddToCart!, quantity: 1 }];
-        });
-        setPendingAddToCart(null);
-      }
+    if (!pendingLogin) return false;
+    const { phone, firstName, lastName } = pendingLogin;
+
+    const { data, error } = await supabase.auth.verifyOtp({
+      phone,
+      token: otp,
+      type: 'sms'
+    });
+    if (error || !data.session?.user) {
+      return false;
     }
-    return ok;
+
+    const authUser = data.session.user;
+
+    const { data: existingProfile } = await supabase
+      .from('profiles')
+      .select('first_name,last_name,phone')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    const mergedFirst = firstName || existingProfile?.first_name || '';
+    const mergedLast = lastName || existingProfile?.last_name || '';
+    const mergedPhone = phone ?? existingProfile?.phone ?? authUser.phone ?? '';
+
+    if (firstName || lastName || !existingProfile) {
+      await supabase
+        .from('profiles')
+        .upsert(
+          {
+            id: authUser.id,
+            phone: mergedPhone,
+            first_name: mergedFirst,
+            last_name: mergedLast
+          },
+          { onConflict: 'id' }
+        );
+    }
+
+    setUser({
+      id: authUser.id,
+      phone: mergedPhone,
+      firstName: mergedFirst,
+      lastName: mergedLast
+    });
+    setPendingLogin(null);
+
+    if (pendingAddToCart) {
+      setCart((prev) => {
+        const found = prev.find((ci) => ci.product.id === pendingAddToCart!.id);
+        if (found) {
+          return prev.map((ci) => (ci.product.id === pendingAddToCart!.id ? { ...ci, quantity: ci.quantity + 1 } : ci));
+        }
+        return [...prev, { product: pendingAddToCart!, quantity: 1 }];
+      });
+      setPendingAddToCart(null);
+    }
+    return true;
   };
 
   const logout = async () => {
+    await supabase.auth.signOut();
     setUser(null);
   };
 

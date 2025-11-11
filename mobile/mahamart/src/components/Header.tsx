@@ -5,6 +5,7 @@ import { colors, spacing, radii } from '../../src/theme';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAppState } from '../store/AppState';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type HeaderProps = {
   logoSource?: any; // optional local require
@@ -12,32 +13,45 @@ type HeaderProps = {
 
 export const Header: React.FC<HeaderProps> = ({ logoSource }) => {
   const navigation = useNavigation<any>();
-  const { user } = useAppState();
+  const { user, cart } = useAppState();
+  const tabNavigation = navigation.getParent?.() ?? navigation;
+  const rootNavigation = tabNavigation.getParent?.() ?? navigation;
+  const insets = useSafeAreaInsets();
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartBadge = totalItems > 0 ? (totalItems > 9 ? '9+' : `${totalItems}`) : null;
   return (
     <LinearGradient
       colors={[colors.backgroundCream, '#FFFFFF']}
       start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-      style={styles.container}
+      style={[styles.container, { paddingTop: insets.top + spacing.md }]}
     >
       <View style={styles.topRow}>
         {logoSource ? (
-          <Image source={logoSource} style={styles.logo} resizeMode="contain" />
+          <Image source={logoSource} style={styles.logo} resizeMode="cover" />
         ) : (
           <Text style={styles.brand}><Text style={{ color: colors.leafGreen }}>Maha</Text> <Text style={{ color: colors.earthBrown }}>Mart</Text></Text>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           {user ? (
-            <Pressable onPress={() => navigation.navigate('Profile' as never)} style={{ flexDirection: 'row', alignItems: 'center', marginRight: spacing.md }}>
+            <Pressable
+              onPress={() => rootNavigation.navigate('Profile' as never)}
+              style={{ flexDirection: 'row', alignItems: 'center', marginRight: spacing.md }}
+            >
               <MaterialCommunityIcons name="account-circle-outline" size={26} color={colors.leafGreen} />
               <Text style={{ marginLeft: 6, color: colors.deepForest, fontWeight: '700' }}>{user.firstName}</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={() => navigation.navigate('Signup')} style={{ marginRight: spacing.md }}>
+            <Pressable onPress={() => rootNavigation.navigate('Signup' as never)} style={{ marginRight: spacing.md }}>
               <MaterialCommunityIcons name="account-plus-outline" size={26} color={colors.leafGreen} />
             </Pressable>
           )}
-          <Pressable onPress={() => navigation.navigate('Cart' as never)}>
+          <Pressable onPress={() => tabNavigation.navigate('Cart' as never)} style={styles.cartIcon}>
             <MaterialCommunityIcons name="cart-outline" size={26} color={colors.leafGreen} />
+            {cartBadge && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{cartBadge}</Text>
+              </View>
+            )}
           </Pressable>
         </View>
       </View>
@@ -57,11 +71,11 @@ export const Header: React.FC<HeaderProps> = ({ logoSource }) => {
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.md,
-    paddingHorizontal: spacing.xl,
-    borderBottomLeftRadius: radii.xl,
-    borderBottomRightRadius: radii.xl
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderBottomLeftRadius: radii.lg,
+    borderBottomRightRadius: radii.lg
   },
   topRow: {
     flexDirection: 'row',
@@ -70,12 +84,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md
   },
   brand: {
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '800'
   },
   logo: {
-    width: 120,
-    height: 60
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    borderColor: colors.leafGreen,
+    overflow: 'hidden'
   },
   searchBar: {
     flexDirection: 'row',
@@ -90,6 +108,26 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     marginHorizontal: spacing.sm
+  },
+  cartIcon: {
+    position: 'relative'
+  },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    right: -8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.goldenWheat,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4
+  },
+  badgeText: {
+    color: colors.deepForest,
+    fontSize: 11,
+    fontWeight: '800'
   }
 });
 
